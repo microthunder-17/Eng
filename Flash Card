@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Vocabulary Quiz</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 500px; margin: 20px auto; padding: 20px; line-height: 1.6; }
+        .quiz-item { margin-bottom: 20px; padding: 10px; border-bottom: 1px solid #eee; }
+        input { padding: 8px; width: 100%; box-sizing: border-box; margin-top: 5px; }
+        button { background-color: #4CAF50; color: white; padding: 10px 20px; border: none; cursor: pointer; width: 100%; font-size: 16px; margin-top: 10px; }
+        button:hover { background-color: #45a049; }
+        #quiz { margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <h2>Today's Vocabulary</h2>
+    <div id="quiz">載入中，請稍候...</div>
+    <button id="checkBtn" onclick="checkAnswers()" style="display:none;">提交答案 (Check)</button>
+
+    <script>
+    // 1. 初始化變數
+    const sheetId = "10b3_jsePVUcb0oexVf77r0Eo6OD-X8fyCWIf_3qedB4";
+    const sheetUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:json&gid=0`;
+    let quizData = [];
+
+    // 2. 抓取資料
+    fetch(sheetUrl)
+      .then(res => {
+        if (!res.ok) throw new Error("網路請求失敗，請確認試算表 ID 是否正確");
+        return res.text();
+      })
+      .then(text => {
+        try {
+          // Google Sheets API 的特殊格式處理，需去除頭尾字串才能轉 JSON
+          const json = JSON.parse(text.substring(47).slice(0, -2));
+          const rows = json.table.rows;
+
+          // 轉換資料格式
+          quizData = rows
+            .map(r => ({
+              zh: r.c[0] ? r.c[0].v : null,
+              en: r.c[1] ? r.c[1].v : null
+            }))
+            .filter(q => q.zh && q.en) // 過濾空行
+            .sort(() => 0.5 - Math.random()) // 隨機排序
+            .slice(0, 3); // 取前 3 個單字
+
+          renderQuiz();
+        } catch (e) {
+          throw new Error("解析失敗。請確認試算表已「發佈到網路」");
+        }
+      })
+      .catch(err => {
+        document.getElementById("quiz").innerHTML = `<p style="color:red">錯誤: ${err.message}</p>`;
+      });
+
+    // 3. 渲染畫面
+    function renderQuiz() {
+      const quizDiv = document.getElementById("quiz");
+      if (quizData.length === 0) {
+        quizDiv.innerHTML = "找不到單字資料，請檢查試算表 A, B 欄是否有內容。";
+        return;
+      }
+      quizDiv.innerHTML = "";
+      quizData.forEach((q, i) => {
+        quizDiv.innerHTML += `
+          <div class="quiz-item">
+            <label><strong>${i + 1}. ${q.zh}</strong></label><br>
+            <input id="a${i}" placeholder="輸入英文單字...">
+          </div>
+        `;
+      });
+      document.getElementById("checkBtn").style.display = "block";
+    }
+
+    // 4. 檢查答案
+    function checkAnswers() {
+      let score = 0;
+      let summary = "";
+      
+      quizData.forEach((q, i) => {
+        const userInput = document.getElementById(`a${i}`).value.trim().toLowerCase();
+        const correctAnswer = q.en.toString().toLowerCase();
+        
+        if (userInput === correctAnswer) {
+          score++;
+          summary += `${q.zh}: ✅ 正確\n`;
+        } else {
+          summary += `${q.zh}: ❌ 錯誤 (答案是: ${q.en})\n`;
+        }
+      });
+
+      alert(`測驗結束！\n得分: ${score}/${quizData.length}\n\n${summary}`);
+    }
+    </script>
+
+</body>
+</html>
